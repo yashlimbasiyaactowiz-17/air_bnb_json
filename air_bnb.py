@@ -1,6 +1,7 @@
 import json
 from pydantic import BaseModel, Field
 from typing import List, Optional ,Dict
+import mysql.connector
 
 
 class room_detais(BaseModel):
@@ -251,3 +252,125 @@ name = find_first_embed_name(data)
 convert_json_dump(name)
 
 print(name)
+
+
+
+# database connection and table creation part
+conn = mysql.connector.connect(
+    host="localhost",
+    user="root",          
+    password="actowiz"     
+)
+
+cursor = conn.cursor()
+
+# Database create creation queary and use
+cursor.execute("CREATE DATABASE IF NOT EXISTS airbnb_data")
+cursor.execute("USE airbnb_data")
+
+# prperty table creation queary
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS property (
+    property_id VARCHAR(50) PRIMARY KEY,
+    name VARCHAR(255),
+    address TEXT,
+    description TEXT,
+    total_reviews INT,
+    rating FLOAT,
+    images TEXT,
+    services TEXT
+)
+""")
+
+#  ROOM DETAILS TABLE 
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS room_details (
+    property_id VARCHAR(50),
+    title VARCHAR(255),
+    number_of_bedrooms VARCHAR(50),
+    number_of_beds VARCHAR(50),
+    bathrooms VARCHAR(100),
+    max_guest_capacity INT,
+    FOREIGN KEY (property_id) REFERENCES property(property_id)
+)
+""")
+
+# HOST DETAILS TABLE 
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS host_details (
+    property_id VARCHAR(50),
+    host_name VARCHAR(100),
+    user_id VARCHAR(100),
+    host_reviews INT,
+    host_rating FLOAT,
+    year_of_hosting INT,
+    host_image TEXT,
+    co_hosts TEXT,
+    FOREIGN KEY (property_id) REFERENCES property(property_id)
+)
+""")
+
+
+
+conn.commit()
+
+print(" All 3 tables created successfully!")
+
+# INSERT DATA 
+
+result_dict = name.model_dump()
+
+# proprty items insert
+cursor.execute("""
+INSERT INTO property
+(property_id, name, address, description, total_reviews, rating, images, services)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+""", (
+    result_dict["id"],
+    result_dict["name"],
+    result_dict["address"],
+    result_dict["description"],
+    result_dict["guest_Reviews"]["Total_Reviews"],
+    result_dict["guest_Reviews"]["Ratings"],
+    json.dumps(result_dict["image"]),          
+    json.dumps(result_dict["service"])     
+))
+
+
+# room details insert
+cursor.execute("""
+INSERT INTO room_details
+(property_id, title, number_of_bedrooms, number_of_beds, bathrooms, max_guest_capacity)
+VALUES (%s, %s, %s, %s, %s, %s)
+""", (
+    result_dict["id"],
+    result_dict["room_details"]["Title"],
+    result_dict["room_details"]["Nuber_of_Bedrooms"],
+    result_dict["room_details"]["Nuber_of_Beds"],
+    result_dict["room_details"]["Bathrooms"],
+    result_dict["room_details"]["Max_Guest_Capacity"]
+))
+
+
+# host details insert
+cursor.execute("""
+INSERT INTO host_details
+(property_id, host_name, user_id, host_reviews, host_rating, year_of_hosting, host_image, co_hosts)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+""", (
+    result_dict["id"],
+    result_dict["host_details"]["HOST_NAME"],
+    result_dict["host_details"]["USER_ID"],
+    result_dict["host_details"]["HOST_REVIEWS"],
+    result_dict["host_details"]["HOST_RATING"],
+    result_dict["host_details"]["YEAR_OF_HOSTING"],
+    result_dict["host_details"]["Image"],
+    json.dumps(result_dict["host_details"]["Co_hosts"])   
+))
+
+conn.commit()
+
+print(" Data Inserted Successfully!")
+
+cursor.close()
+conn.close()
